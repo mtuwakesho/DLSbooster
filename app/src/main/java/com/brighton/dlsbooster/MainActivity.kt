@@ -18,6 +18,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var settings: AppSettings
     private lateinit var start: Button
     private lateinit var launch: Button
+    private lateinit var pulse: PulseView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,6 +27,7 @@ class MainActivity : AppCompatActivity() {
         settings = AppSettings(this)
         start = findViewById(R.id.start)
         launch = findViewById(R.id.launch)
+        pulse = findViewById(R.id.pulse)
 
         start.setOnClickListener { runTest {} }
         findViewById<Button>(R.id.settings).setOnClickListener {
@@ -89,6 +91,7 @@ class MainActivity : AppCompatActivity() {
         launch.isEnabled = false
         quality.text = "Testing..."
         details.text = "Please wait."
+        pulse.setQuality("Testing")
         val host = settings.choice("host", "1.1.1.1")
         val count = settings.choice("count", "5").toInt()
 
@@ -102,6 +105,7 @@ class MainActivity : AppCompatActivity() {
                     History.add(this, it)
                     quality.text = it.quality
                     details.text = describe(it)
+                    pulse.setQuality(it.quality)
                     if (!isFinishing) done(it)
                 }.onFailure {
                     quality.text = "Test failed"
