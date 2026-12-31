@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -11,46 +12,40 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var monitor: NetworkMonitor
+    private lateinit var settings: AppSettings
+    private lateinit var start: Button
+    private lateinit var launch: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         monitor = NetworkMonitor(this)
+        settings = AppSettings(this)
+        start = findViewById(R.id.start)
+        launch = findViewById(R.id.launch)
 
-        val start = findViewById<Button>(R.id.start)
-        val quality = findViewById<TextView>(R.id.quality)
-        val details = findViewById<TextView>(R.id.details)
-
-        start.setOnClickListener {
-            start.isEnabled = false
-            quality.text = "Testing..."
-            details.text = "This takes a few seconds."
-            worker.execute {
-                val result = runCatching { monitor.check() }
-                runOnUiThread {
-                    start.isEnabled = true
-                    result.onSuccess {
-                        quality.text = it.quality
-                        details.text = describe(it)
-                    }.onFailure {
-                        quality.text = "Test failed"
-                        details.text = it.message ?: "Please try again."
-                    }
-                }
-            }
+        start.setOnClickListener { runTest {} }
+        findViewById<Button>(R.id.settings).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
     }
 
     override fun onResume() {
         super.onResume()
-        val status = findViewById<TextView>(R.id.status)
-        val launch = findViewById<Button>(R.id.launch)
         val dls = findDls()
-        status.text = if (dls != null) "DLS found: $dls" else "DLS is not installed"
-        launch.isEnabled = dls != null
+        findViewById<TextView>(R.id.status).text =
+            if (dls != null) "DLS found: $dls" else "DLS is not installed"
+        launch.isEnabled = dls != null && start.isEnabled
         launch.setOnClickListener {
-            dls?.let { name ->
-                packageManager.getLaunchIntentForPackage(name)?.let { startActivity(it) }
+            if (dls == null) return@setOnClickListener
+            if (!settings.isOn("prepare")) openGame(dls)
+            else runTest { report ->
+                AlertDialog.Builder(this)
+                    .setTitle("Connection: ${report.quality}")
+                    .setMessage(describe(report))
+                    .setPositiveButton("Open DLS") { _, _ -> openGame(dls) }
+                    .setNegativeButton("Cancel", null)
+                    .show()
             }
         }
     }
@@ -60,27 +55,65 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun runTest(done: (NetworkReport) -> Unit) {
+        val quality = findViewById<TextView>(R.id.quality)
+        val details = findViewById<TextView>(R.id.details)
+        start.isEnabled = false
+        launch.isEnabled = false
+        quality.text = "Testing..."
+        details.text = "Please wait."
+        val host = settings.choice("host", "1.1.1.1")
+        val count = settings.choice("count", "5").toInt()
+
+        worker.execute {
+            val result = runCatching { monitor.check(host, count) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                start.isEnabled = true
+                launch.isEnabled = findDls() != null
+                result.onSuccess {
+                    quality.text = it.quality
+                    details.text = describe(it)
+                    done(it)
+                }.onFailure {
+                    quality.text = "Test failed"
+                    details.text = it.message ?: "Please try again."
+                }
+            }
+        }
+    }
+
+    private fun openGame(name: String) {
+        packageManager.getLaunchIntentForPackage(name)?.let { startActivity(it) }
+    }
+
     private fun describe(r: NetworkReport): String {
         fun ms(v: Double?) = v?.let { String.format(Locale.US, "%.0f ms", it) } ?: "n/a"
-        val advice = when {
-            !r.onWifi -> "Connect to WiFi before playing."
-            !r.internet -> "WiFi has no internet. Check the router or your data bundle."
-            (r.signalDbm ?: 0) < -70 -> "Weak signal. Move closer to the router."
-            r.quality == "Unstable" || r.quality == "Poor" ->
-                "Stop downloads and video streaming, then test again."
-            r.quality == "Ping unavailable" -> "This network may block ping."
-            else -> "Your connection looks ready for a match."
+        val lines = mutableListOf("WiFi: ${if (r.onWifi) "Connected" else "Not connected"}")
+        if (settings.isOn("signal"))
+            lines.add("Signal: ${r.signalDbm?.let { "$it dBm" } ?: "n/a"}")
+        if (settings.isOn("ping")) {
+            lines.add("Ping: ${ms(r.pingMs)}")
+            lines.add("Jitter: ${ms(r.jitterMs)}")
         }
-        return listOf(
-            "WiFi: ${if (r.onWifi) "Connected" else "Not connected"}",
-            "Signal: ${r.signalDbm?.let { "$it dBm" } ?: "n/a"}",
-            "Ping: ${ms(r.pingMs)}",
-            "Jitter: ${ms(r.jitterMs)}",
-            "Packet loss: ${r.lossPercent?.let { "${it.toInt()}%" } ?: "n/a"}",
-            "DNS lookup: ${r.dnsMs?.let { "$it ms" } ?: "failed"}",
-            "",
-            advice
-        ).joinToString("\n")
+        if (settings.isOn("loss"))
+            lines.add("Packet loss: ${r.lossPercent?.let { "${it.toInt()}%" } ?: "n/a"}")
+        if (settings.isOn("dns"))
+            lines.add("DNS lookup: ${r.dnsMs?.let { "$it ms" } ?: "failed"}")
+
+        lines.add("")
+        lines.add(
+            when {
+                !r.onWifi -> "Connect to WiFi before playing."
+                !r.internet -> "WiFi has no internet. Check the router or your data bundle."
+                (r.signalDbm ?: 0) < -70 -> "Weak signal. Move closer to the router."
+                r.quality == "Unstable" || r.quality == "Poor" ->
+                    "Stop downloads and video streaming, then test again."
+                r.quality == "Ping unavailable" -> "This network may block ping."
+                else -> "Your connection looks ready for a match."
+            }
+        )
+        return lines.joinToString("\n")
     }
 
     private fun findDls(): String? {
@@ -89,4 +122,4 @@ class MainActivity : AppCompatActivity() {
             .map { it.activityInfo.packageName }
             .firstOrNull { it.startsWith("com.firsttouchgames.dls") }
     }
-}
+                      }
