@@ -28,6 +28,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.settings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        findViewById<Button>(R.id.history).setOnClickListener {
+            startActivity(Intent(this, HistoryActivity::class.java))
+        }
     }
 
     override fun onResume() {
@@ -72,9 +75,10 @@ class MainActivity : AppCompatActivity() {
                 start.isEnabled = true
                 launch.isEnabled = findDls() != null
                 result.onSuccess {
+                    History.add(this, it)
                     quality.text = it.quality
                     details.text = describe(it)
-                    done(it)
+                    if (!isFinishing) done(it)
                 }.onFailure {
                     quality.text = "Test failed"
                     details.text = it.message ?: "Please try again."
