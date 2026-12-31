@@ -84,5 +84,15 @@
             android:layout_marginTop="16dp"
             android:gravity="center"
             android:textColor="#33C3FF" />
+
+        <Button
+            android:id="@+id/settings"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="12dp"
+            android:text="ADVANCED SETTINGS"
+            android:textColor="#05070D"
+            app:backgroundTint="#33C3FF"
+            app:cornerRadius="32dp" />
     </LinearLayout>
 </ScrollView>
