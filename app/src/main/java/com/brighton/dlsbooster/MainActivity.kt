@@ -1,11 +1,14 @@
 package com.brighton.dlsbooster
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -26,15 +29,21 @@ class MainActivity : AppCompatActivity() {
 
         start.setOnClickListener { runTest {} }
         findViewById<Button>(R.id.settings).setOnClickListener {
+            stopMonitor() // restarts with your new settings
             startActivity(Intent(this, SettingsActivity::class.java))
         }
         findViewById<Button>(R.id.history).setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
         }
+        if (Build.VERSION.SDK_INT >= 33 && settings.isOn("notify")) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        if (settings.isOn("auto")) startMonitor() else stopMonitor()
+
         val dls = findDls()
         findViewById<TextView>(R.id.status).text =
             if (dls != null) "DLS found: $dls" else "DLS is not installed"
@@ -53,9 +62,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStop() {
+        if (!settings.isOn("background")) stopMonitor()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         worker.shutdownNow()
         super.onDestroy()
+    }
+
+    private fun startMonitor() {
+        runCatching {
+            ContextCompat.startForegroundService(this, Intent(this, MonitorService::class.java))
+        }
+    }
+
+    private fun stopMonitor() {
+        stopService(Intent(this, MonitorService::class.java))
     }
 
     private fun runTest(done: (NetworkReport) -> Unit) {
