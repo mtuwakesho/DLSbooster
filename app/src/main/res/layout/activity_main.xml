@@ -94,5 +94,15 @@
             android:textColor="#05070D"
             app:backgroundTint="#33C3FF"
             app:cornerRadius="32dp" />
+
+        <Button
+            android:id="@+id/history"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="12dp"
+            android:text="HISTORY"
+            android:textColor="#05070D"
+            app:backgroundTint="#39FF88"
+            app:cornerRadius="32dp" />
     </LinearLayout>
 </ScrollView>
