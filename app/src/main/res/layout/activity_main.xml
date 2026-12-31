@@ -4,6 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
+    android:fitsSystemWindows="true"
     android:background="#05070D">
 
     <LinearLayout
@@ -18,13 +19,22 @@
             android:gravity="center"
             android:text="DLS NETWORK BOOSTER PRO"
             android:textColor="#39FF88"
+            android:fontFamily="sans-serif-condensed"
+            android:letterSpacing="0.08"
             android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textStyle="bold|italic" />
+
+        <com.brighton.dlsbooster.PulseView
+            android:id="@+id/pulse"
+            android:layout_width="150dp"
+            android:layout_height="150dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="16dp" />
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="16dp"
             app:cardBackgroundColor="#101A30"
             app:cardCornerRadius="20dp"
             app:strokeColor="#1E90FF"
