@@ -14,6 +14,8 @@
     </queries>
     <application
         android:label="DLS Booster Pro"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.MaterialComponents.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
